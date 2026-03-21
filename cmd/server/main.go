@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 
+	"test-backend-1-pon4ik7/internal/auth"
 	"test-backend-1-pon4ik7/internal/transport/http/apierror"
 	httphandler "test-backend-1-pon4ik7/internal/transport/http/handler"
 	httpmiddleware "test-backend-1-pon4ik7/internal/transport/http/middleware"
@@ -17,11 +18,24 @@ import (
 )
 
 const defaultHTTPPort = "8080"
+const defaultJWTSecret = "dev-jwt-secret"
+const defaultJWTLifetime = 24 * time.Hour
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	}))
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		jwtSecret = defaultJWTSecret
+	}
+
+	tokenManager, err := auth.NewTokenManager(jwtSecret, defaultJWTLifetime)
+	if err != nil {
+		logger.Error("jwt initialization failed", "error", err)
+		os.Exit(1)
+	}
+	authHandler := httphandler.NewAuthHandler(tokenManager)
 
 	r := chi.NewRouter()
 	r.Use(httpmiddleware.Recoverer)
@@ -35,6 +49,7 @@ func main() {
 	})
 
 	r.Get("/_info", httphandler.Info)
+	r.Post("/dummyLogin", authHandler.DummyLogin)
 
 	port := os.Getenv("PORT")
 	if port == "" {
