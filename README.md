@@ -42,7 +42,7 @@ make down
 go run ./cmd/server
 ```
 
-При старте сервис автоматически подключается к БД и применяет миграции из `migrations/`.
+При старте сервис автоматически подключается к БД и применяет SQL-миграции из `migrations/` через `goose`.
 
 ## Переменные окружения
 
@@ -84,7 +84,7 @@ internal/room                         # доменная логика перег
 internal/schedule                     # доменная логика расписаний
 internal/slot                         # генерация и выдача слотов
 internal/booking                      # доменная логика бронирований
-internal/storage/postgres             # postgres repositories + миграции в рантайме
+internal/storage/postgres             # postgres repositories + запуск goose-миграций в рантайме
 internal/transport/http/handler       # HTTP handlers
 internal/transport/http/middleware    # auth, role-check, request logging, recoverer
 internal/transport/http/dto           # HTTP DTO + валидации
