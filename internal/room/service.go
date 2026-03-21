@@ -1,11 +1,9 @@
 package room
 
 import (
+	"context"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type Room struct {
@@ -23,36 +21,18 @@ type CreateInput struct {
 }
 
 type Service struct {
-	mu    sync.RWMutex
-	rooms []Room
+	repo Repository
 }
 
-func NewService() *Service {
-	return &Service{rooms: make([]Room, 0)}
+func NewService(repo Repository) *Service {
+	return &Service{repo: repo}
 }
 
-func (s *Service) Create(input CreateInput) Room {
-	now := time.Now().UTC()
-	room := Room{
-		ID:          uuid.NewString(),
-		Name:        strings.TrimSpace(input.Name),
-		Description: input.Description,
-		Capacity:    input.Capacity,
-		CreatedAt:   now,
-	}
-
-	s.mu.Lock()
-	s.rooms = append(s.rooms, room)
-	s.mu.Unlock()
-
-	return room
+func (s *Service) Create(ctx context.Context, input CreateInput) (Room, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	return s.repo.Create(ctx, input)
 }
 
-func (s *Service) List() []Room {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	copied := make([]Room, len(s.rooms))
-	copy(copied, s.rooms)
-	return copied
+func (s *Service) List(ctx context.Context) ([]Room, error) {
+	return s.repo.List(ctx)
 }

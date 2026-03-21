@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,33 +12,48 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 
 	"test-backend-1-pon4ik7/internal/auth"
+	"test-backend-1-pon4ik7/internal/config"
 	"test-backend-1-pon4ik7/internal/room"
+	"test-backend-1-pon4ik7/internal/storage/postgres"
 	"test-backend-1-pon4ik7/internal/transport/http/apierror"
 	httphandler "test-backend-1-pon4ik7/internal/transport/http/handler"
 	httpmiddleware "test-backend-1-pon4ik7/internal/transport/http/middleware"
 	"test-backend-1-pon4ik7/internal/transport/http/respond"
 )
 
-const defaultHTTPPort = "8080"
-const defaultJWTSecret = "dev-jwt-secret"
 const defaultJWTLifetime = 24 * time.Hour
+const startupTimeout = 10 * time.Second
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	}))
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = defaultJWTSecret
-	}
+	cfg := config.Load()
 
-	tokenManager, err := auth.NewTokenManager(jwtSecret, defaultJWTLifetime)
+	tokenManager, err := auth.NewTokenManager(cfg.JWTSecret, defaultJWTLifetime)
 	if err != nil {
 		logger.Error("jwt initialization failed", "error", err)
 		os.Exit(1)
 	}
+
+	startupCtx, cancel := context.WithTimeout(context.Background(), startupTimeout)
+	defer cancel()
+
+	db, err := postgres.Open(startupCtx, cfg.DatabaseDSN())
+	if err != nil {
+		logger.Error("postgres initialization failed", "error", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	if err := postgres.Migrate(startupCtx, db); err != nil {
+		logger.Error("postgres migration failed", "error", err)
+		os.Exit(1)
+	}
+
 	authHandler := httphandler.NewAuthHandler(tokenManager)
-	roomService := room.NewService()
+	roomRepository := postgres.NewRoomRepository(db)
+	roomService := room.NewService(roomRepository)
 	roomsHandler := httphandler.NewRoomsHandler(roomService)
 
 	r := chi.NewRouter()
@@ -59,10 +75,7 @@ func main() {
 		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/create", roomsHandler.Create)
 	})
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = defaultHTTPPort
-	}
+	port := cfg.HTTPPort
 
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%s", port),

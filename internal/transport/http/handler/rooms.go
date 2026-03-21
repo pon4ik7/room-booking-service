@@ -35,19 +35,27 @@ func (h *RoomsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created := h.service.Create(room.CreateInput{
+	created, err := h.service.Create(r.Context(), room.CreateInput{
 		Name:        req.Name,
 		Description: req.Description,
 		Capacity:    req.Capacity,
 	})
+	if err != nil {
+		respond.Error(w, apierror.Internal("failed to create room"))
+		return
+	}
 
 	respond.JSON(w, http.StatusCreated, dto.RoomsCreateResponse{
 		Room: mapRoomToDTO(created),
 	})
 }
 
-func (h *RoomsHandler) List(w http.ResponseWriter, _ *http.Request) {
-	rooms := h.service.List()
+func (h *RoomsHandler) List(w http.ResponseWriter, r *http.Request) {
+	rooms, err := h.service.List(r.Context())
+	if err != nil {
+		respond.Error(w, apierror.Internal("failed to list rooms"))
+		return
+	}
 	result := make([]dto.Room, 0, len(rooms))
 	for _, r := range rooms {
 		result = append(result, mapRoomToDTO(r))
