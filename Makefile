@@ -1,0 +1,48 @@
+.PHONY: help up down restart logs ps test cover fmt tidy lint seed
+
+help:
+	@echo "Available commands:"
+	@echo "  make up       - build and start services in background"
+	@echo "  make down     - stop services and remove volumes"
+	@echo "  make restart  - restart all services"
+	@echo "  make logs     - follow docker compose logs"
+	@echo "  make ps       - show docker compose service status"
+	@echo "  make test     - run unit tests"
+	@echo "  make cover    - run tests with coverage summary"
+	@echo "  make fmt      - format Go code"
+	@echo "  make tidy     - tidy Go modules"
+	@echo "  make lint     - run basic go vet"
+	@echo "  make seed     - seed DB (placeholder)"
+
+up:
+	docker compose up --build -d
+
+down:
+	docker compose down -v
+
+restart: down up
+
+logs:
+	docker compose logs -f
+
+ps:
+	docker compose ps
+
+test:
+	go test ./...
+
+cover:
+	go test ./... -coverprofile=cover.out
+	go tool cover -func=cover.out | tail -n 1
+
+fmt:
+	gofmt -w $$(find . -type f -name '*.go' -not -path './vendor/*')
+
+tidy:
+	go mod tidy
+
+lint:
+	go vet ./...
+
+seed:
+	@echo "Seed is not implemented yet (will be added when seed сценарий for DB is ready)."
