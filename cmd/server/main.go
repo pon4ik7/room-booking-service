@@ -11,6 +11,7 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 
 	"test-backend-1-pon4ik7/internal/auth"
+	"test-backend-1-pon4ik7/internal/room"
 	"test-backend-1-pon4ik7/internal/transport/http/apierror"
 	httphandler "test-backend-1-pon4ik7/internal/transport/http/handler"
 	httpmiddleware "test-backend-1-pon4ik7/internal/transport/http/middleware"
@@ -36,6 +37,8 @@ func main() {
 		os.Exit(1)
 	}
 	authHandler := httphandler.NewAuthHandler(tokenManager)
+	roomService := room.NewService()
+	roomsHandler := httphandler.NewRoomsHandler(roomService)
 
 	r := chi.NewRouter()
 	r.Use(httpmiddleware.Recoverer)
@@ -50,6 +53,11 @@ func main() {
 
 	r.Get("/_info", httphandler.Info)
 	r.Post("/dummyLogin", authHandler.DummyLogin)
+	r.Group(func(protected chi.Router) {
+		protected.Use(httpmiddleware.AuthRequired(tokenManager))
+		protected.Get("/rooms/list", roomsHandler.List)
+		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/create", roomsHandler.Create)
+	})
 
 	port := os.Getenv("PORT")
 	if port == "" {
