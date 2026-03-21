@@ -12,6 +12,7 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 
 	"test-backend-1-pon4ik7/internal/auth"
+	"test-backend-1-pon4ik7/internal/booking"
 	"test-backend-1-pon4ik7/internal/config"
 	"test-backend-1-pon4ik7/internal/room"
 	"test-backend-1-pon4ik7/internal/schedule"
@@ -63,6 +64,9 @@ func main() {
 	slotRepository := postgres.NewSlotRepository(db)
 	slotService := slot.NewService(slotRepository)
 	slotsHandler := httphandler.NewSlotsHandler(slotService)
+	bookingRepository := postgres.NewBookingRepository(db)
+	bookingService := booking.NewService(bookingRepository)
+	bookingsHandler := httphandler.NewBookingsHandler(bookingService)
 
 	r := chi.NewRouter()
 	r.Use(httpmiddleware.Recoverer)
@@ -83,6 +87,7 @@ func main() {
 		protected.Get("/rooms/{roomId}/slots/list", slotsHandler.List)
 		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/create", roomsHandler.Create)
 		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/{roomId}/schedule/create", schedulesHandler.Create)
+		protected.With(httpmiddleware.RequireRole(auth.UserRole)).Post("/bookings/create", bookingsHandler.Create)
 	})
 
 	port := cfg.HTTPPort
