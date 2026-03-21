@@ -1,4 +1,4 @@
-.PHONY: help up down restart logs ps test cover fmt tidy lint seed
+.PHONY: help up down restart logs ps test testInfo cover fmt tidy lint seed smoke
 
 help:
 	@echo "Available commands:"
@@ -13,6 +13,7 @@ help:
 	@echo "  make tidy     - tidy Go modules"
 	@echo "  make lint     - run basic go vet"
 	@echo "  make seed     - seed DB (placeholder)"
+	@echo "  make smoke    - quick HTTP smoke check for /_info"
 
 up:
 	docker compose up --build -d
@@ -31,6 +32,9 @@ ps:
 test:
 	go test ./...
 
+testInfo:
+	go test ./... -v
+
 cover:
 	go test ./... -coverprofile=cover.out
 	go tool cover -func=cover.out | tail -n 1
@@ -46,3 +50,7 @@ lint:
 
 seed:
 	@echo "Seed is not implemented yet (will be added when seed сценарий for DB is ready)."
+
+smoke:
+	curl -fsS "http://localhost:$${APP_PORT:-8080}/_info" >/dev/null
+	@echo "Smoke check passed on /_info"
