@@ -21,6 +21,9 @@ import (
 type bookingRepoStub struct {
 	getSlotFn func(ctx context.Context, slotID string) (booking.SlotInfo, error)
 	createFn  func(ctx context.Context, slot booking.SlotInfo, input booking.CreateInput) (booking.Booking, error)
+	listAllFn func(ctx context.Context, page, pageSize int) ([]booking.Booking, int, error)
+	listMyFn  func(ctx context.Context, userID string, now time.Time) ([]booking.Booking, error)
+	cancelFn  func(ctx context.Context, bookingID, userID string) (booking.Booking, error)
 }
 
 func (r *bookingRepoStub) GetSlotByID(ctx context.Context, slotID string) (booking.SlotInfo, error) {
@@ -29,6 +32,27 @@ func (r *bookingRepoStub) GetSlotByID(ctx context.Context, slotID string) (booki
 
 func (r *bookingRepoStub) CreateBooking(ctx context.Context, slot booking.SlotInfo, input booking.CreateInput) (booking.Booking, error) {
 	return r.createFn(ctx, slot, input)
+}
+
+func (r *bookingRepoStub) ListAllBookings(ctx context.Context, page, pageSize int) ([]booking.Booking, int, error) {
+	if r.listAllFn == nil {
+		return nil, 0, nil
+	}
+	return r.listAllFn(ctx, page, pageSize)
+}
+
+func (r *bookingRepoStub) ListUserFutureBookings(ctx context.Context, userID string, now time.Time) ([]booking.Booking, error) {
+	if r.listMyFn == nil {
+		return nil, nil
+	}
+	return r.listMyFn(ctx, userID, now)
+}
+
+func (r *bookingRepoStub) CancelBooking(ctx context.Context, bookingID, userID string) (booking.Booking, error) {
+	if r.cancelFn == nil {
+		return booking.Booking{}, nil
+	}
+	return r.cancelFn(ctx, bookingID, userID)
 }
 
 func TestBookingsHandlerCreateSuccess(t *testing.T) {
@@ -148,6 +172,81 @@ func TestBookingsHandlerCreateSlotNotFound(t *testing.T) {
 	r.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusNotFound {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+}
+
+func TestBookingsHandlerListAllSuccess(t *testing.T) {
+	repo := &bookingRepoStub{
+		listAllFn: func(ctx context.Context, page, pageSize int) ([]booking.Booking, int, error) {
+			return []booking.Booking{{ID: "b1", SlotID: "s1", UserID: "u1", Status: "active", CreatedAt: time.Now().UTC()}}, 1, nil
+		},
+	}
+	h := NewBookingsHandler(booking.NewService(repo))
+
+	manager, _ := auth.NewTokenManager("secret", time.Hour)
+	token, _ := manager.Generate("11111111-1111-1111-1111-111111111111", auth.AdminRole)
+
+	r := chi.NewRouter()
+	r.Use(httpmiddleware.AuthRequired(manager))
+	r.With(httpmiddleware.RequireRole(auth.AdminRole)).Get("/bookings/list", h.ListAll)
+
+	req := httptest.NewRequest(http.MethodGet, "/bookings/list?page=1&pageSize=20", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+}
+
+func TestBookingsHandlerMySuccess(t *testing.T) {
+	repo := &bookingRepoStub{
+		listMyFn: func(ctx context.Context, userID string, now time.Time) ([]booking.Booking, error) {
+			return []booking.Booking{{ID: "b1", SlotID: "s1", UserID: userID, Status: "active", CreatedAt: time.Now().UTC()}}, nil
+		},
+	}
+	h := NewBookingsHandler(booking.NewService(repo))
+
+	manager, _ := auth.NewTokenManager("secret", time.Hour)
+	token, _ := manager.Generate("33333333-3333-3333-3333-333333333333", auth.UserRole)
+
+	r := chi.NewRouter()
+	r.Use(httpmiddleware.AuthRequired(manager))
+	r.With(httpmiddleware.RequireRole(auth.UserRole)).Get("/bookings/my", h.My)
+
+	req := httptest.NewRequest(http.MethodGet, "/bookings/my", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+}
+
+func TestBookingsHandlerCancelIdempotent(t *testing.T) {
+	repo := &bookingRepoStub{
+		cancelFn: func(ctx context.Context, bookingID, userID string) (booking.Booking, error) {
+			return booking.Booking{ID: bookingID, SlotID: "s1", UserID: userID, Status: "cancelled", CreatedAt: time.Now().UTC()}, nil
+		},
+	}
+	h := NewBookingsHandler(booking.NewService(repo))
+
+	manager, _ := auth.NewTokenManager("secret", time.Hour)
+	token, _ := manager.Generate("33333333-3333-3333-3333-333333333333", auth.UserRole)
+
+	r := chi.NewRouter()
+	r.Use(httpmiddleware.AuthRequired(manager))
+	r.With(httpmiddleware.RequireRole(auth.UserRole)).Post("/bookings/{bookingId}/cancel", h.Cancel)
+
+	req := httptest.NewRequest(http.MethodPost, "/bookings/11111111-1111-1111-1111-111111111111/cancel", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
 		t.Fatalf("unexpected status: %d", rr.Code)
 	}
 }

@@ -10,6 +10,9 @@ import (
 type repoStub struct {
 	getSlotFn func(ctx context.Context, slotID string) (SlotInfo, error)
 	createFn  func(ctx context.Context, slot SlotInfo, input CreateInput) (Booking, error)
+	listAllFn func(ctx context.Context, page, pageSize int) ([]Booking, int, error)
+	listMyFn  func(ctx context.Context, userID string, now time.Time) ([]Booking, error)
+	cancelFn  func(ctx context.Context, bookingID, userID string) (Booking, error)
 }
 
 func (r *repoStub) GetSlotByID(ctx context.Context, slotID string) (SlotInfo, error) {
@@ -18,6 +21,27 @@ func (r *repoStub) GetSlotByID(ctx context.Context, slotID string) (SlotInfo, er
 
 func (r *repoStub) CreateBooking(ctx context.Context, slot SlotInfo, input CreateInput) (Booking, error) {
 	return r.createFn(ctx, slot, input)
+}
+
+func (r *repoStub) ListAllBookings(ctx context.Context, page, pageSize int) ([]Booking, int, error) {
+	if r.listAllFn == nil {
+		return nil, 0, nil
+	}
+	return r.listAllFn(ctx, page, pageSize)
+}
+
+func (r *repoStub) ListUserFutureBookings(ctx context.Context, userID string, now time.Time) ([]Booking, error) {
+	if r.listMyFn == nil {
+		return nil, nil
+	}
+	return r.listMyFn(ctx, userID, now)
+}
+
+func (r *repoStub) CancelBooking(ctx context.Context, bookingID, userID string) (Booking, error) {
+	if r.cancelFn == nil {
+		return Booking{}, nil
+	}
+	return r.cancelFn(ctx, bookingID, userID)
 }
 
 func TestServiceCreateSuccess(t *testing.T) {

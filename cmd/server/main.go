@@ -85,9 +85,12 @@ func main() {
 		protected.Use(httpmiddleware.AuthRequired(tokenManager))
 		protected.Get("/rooms/list", roomsHandler.List)
 		protected.Get("/rooms/{roomId}/slots/list", slotsHandler.List)
+		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Get("/bookings/list", bookingsHandler.ListAll)
 		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/create", roomsHandler.Create)
 		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/{roomId}/schedule/create", schedulesHandler.Create)
 		protected.With(httpmiddleware.RequireRole(auth.UserRole)).Post("/bookings/create", bookingsHandler.Create)
+		protected.With(httpmiddleware.RequireRole(auth.UserRole)).Get("/bookings/my", bookingsHandler.My)
+		protected.With(httpmiddleware.RequireRole(auth.UserRole)).Post("/bookings/{bookingId}/cancel", bookingsHandler.Cancel)
 	})
 
 	port := cfg.HTTPPort

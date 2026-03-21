@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"test-backend-1-pon4ik7/internal/booking"
@@ -66,13 +67,101 @@ func (h *BookingsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respond.JSON(w, http.StatusCreated, dto.BookingResponse{
-		Booking: dto.Booking{
-			ID:             created.ID,
-			SlotID:         created.SlotID,
-			UserID:         created.UserID,
-			Status:         created.Status,
-			ConferenceLink: created.ConferenceLink,
-			CreatedAt:      createdAt,
+		Booking: toDTOBooking(created, createdAt),
+	})
+}
+
+func (h *BookingsHandler) ListAll(w http.ResponseWriter, r *http.Request) {
+	page, pageSize, err := dto.ParseAndValidatePagination(r.URL.Query().Get("page"), r.URL.Query().Get("pageSize"))
+	if err != nil {
+		respond.Error(w, err)
+		return
+	}
+
+	bookings, total, err := h.service.ListAll(r.Context(), page, pageSize)
+	if err != nil {
+		respond.Error(w, apierror.Internal("failed to list bookings"))
+		return
+	}
+
+	items := make([]dto.Booking, 0, len(bookings))
+	for _, item := range bookings {
+		items = append(items, toDTOBooking(item, stringPtr(item.CreatedAt.UTC().Format(time.RFC3339))))
+	}
+
+	respond.JSON(w, http.StatusOK, dto.BookingsListResponse{
+		Bookings: items,
+		Pagination: dto.Pagination{
+			Page:     page,
+			PageSize: pageSize,
+			Total:    total,
 		},
 	})
+}
+
+func (h *BookingsHandler) My(w http.ResponseWriter, r *http.Request) {
+	claims, ok := middleware.ClaimsFromContext(r.Context())
+	if !ok {
+		respond.Error(w, apierror.Unauthorized("missing token claims"))
+		return
+	}
+
+	bookings, err := h.service.ListMyFuture(r.Context(), claims.UserID)
+	if err != nil {
+		respond.Error(w, apierror.Internal("failed to list user bookings"))
+		return
+	}
+
+	items := make([]dto.Booking, 0, len(bookings))
+	for _, item := range bookings {
+		items = append(items, toDTOBooking(item, stringPtr(item.CreatedAt.UTC().Format(time.RFC3339))))
+	}
+
+	respond.JSON(w, http.StatusOK, dto.BookingsMyResponse{Bookings: items})
+}
+
+func (h *BookingsHandler) Cancel(w http.ResponseWriter, r *http.Request) {
+	claims, ok := middleware.ClaimsFromContext(r.Context())
+	if !ok {
+		respond.Error(w, apierror.Unauthorized("missing token claims"))
+		return
+	}
+
+	bookingID := chi.URLParam(r, "bookingId")
+	if _, err := uuid.Parse(bookingID); err != nil {
+		respond.Error(w, apierror.InvalidRequest("bookingId must be a valid UUID"))
+		return
+	}
+
+	cancelled, err := h.service.Cancel(r.Context(), bookingID, claims.UserID)
+	if err != nil {
+		switch {
+		case errors.Is(err, booking.ErrBookingNotFound):
+			respond.Error(w, apierror.New(http.StatusNotFound, apierror.CodeBookingNotFound, "booking not found"))
+		case errors.Is(err, booking.ErrForbidden):
+			respond.Error(w, apierror.Forbidden("cannot cancel another user's booking"))
+		default:
+			respond.Error(w, apierror.Internal("failed to cancel booking"))
+		}
+		return
+	}
+
+	respond.JSON(w, http.StatusOK, dto.BookingResponse{
+		Booking: toDTOBooking(cancelled, stringPtr(cancelled.CreatedAt.UTC().Format(time.RFC3339))),
+	})
+}
+
+func toDTOBooking(source booking.Booking, createdAt *string) dto.Booking {
+	return dto.Booking{
+		ID:             source.ID,
+		SlotID:         source.SlotID,
+		UserID:         source.UserID,
+		Status:         source.Status,
+		ConferenceLink: source.ConferenceLink,
+		CreatedAt:      createdAt,
+	}
+}
+
+func stringPtr(value string) *string {
+	return &value
 }

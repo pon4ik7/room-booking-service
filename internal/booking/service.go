@@ -14,6 +14,8 @@ var (
 	ErrSlotNotFound      = errors.New("slot not found")
 	ErrSlotAlreadyBooked = errors.New("slot already booked")
 	ErrSlotInPast        = errors.New("slot is in the past")
+	ErrBookingNotFound   = errors.New("booking not found")
+	ErrForbidden         = errors.New("forbidden")
 )
 
 type SlotInfo struct {
@@ -40,6 +42,9 @@ type CreateInput struct {
 type Repository interface {
 	GetSlotByID(ctx context.Context, slotID string) (SlotInfo, error)
 	CreateBooking(ctx context.Context, slot SlotInfo, input CreateInput) (Booking, error)
+	ListAllBookings(ctx context.Context, page, pageSize int) ([]Booking, int, error)
+	ListUserFutureBookings(ctx context.Context, userID string, now time.Time) ([]Booking, error)
+	CancelBooking(ctx context.Context, bookingID, userID string) (Booking, error)
 }
 
 type Service struct {
@@ -62,4 +67,16 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (Booking, error
 	}
 
 	return s.repo.CreateBooking(ctx, slot, input)
+}
+
+func (s *Service) ListAll(ctx context.Context, page, pageSize int) ([]Booking, int, error) {
+	return s.repo.ListAllBookings(ctx, page, pageSize)
+}
+
+func (s *Service) ListMyFuture(ctx context.Context, userID string) ([]Booking, error) {
+	return s.repo.ListUserFutureBookings(ctx, userID, s.now())
+}
+
+func (s *Service) Cancel(ctx context.Context, bookingID, userID string) (Booking, error) {
+	return s.repo.CancelBooking(ctx, bookingID, userID)
 }
