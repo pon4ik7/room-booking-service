@@ -33,13 +33,23 @@ VALUES ($1, $2, $3, $4)
 RETURNING created_at;
 `
 
+	var description any
+	if created.Description != nil {
+		description = *created.Description
+	}
+
+	var capacity any
+	if created.Capacity != nil {
+		capacity = *created.Capacity
+	}
+
 	if err := r.db.QueryRowContext(
 		ctx,
 		query,
 		created.ID,
 		created.Name,
-		created.Description,
-		created.Capacity,
+		description,
+		capacity,
 	).Scan(&created.CreatedAt); err != nil {
 		return room.Room{}, fmt.Errorf("insert room: %w", err)
 	}
