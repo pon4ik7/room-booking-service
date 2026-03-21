@@ -15,6 +15,7 @@ import (
 	"test-backend-1-pon4ik7/internal/config"
 	"test-backend-1-pon4ik7/internal/room"
 	"test-backend-1-pon4ik7/internal/schedule"
+	"test-backend-1-pon4ik7/internal/slot"
 	"test-backend-1-pon4ik7/internal/storage/postgres"
 	"test-backend-1-pon4ik7/internal/transport/http/apierror"
 	httphandler "test-backend-1-pon4ik7/internal/transport/http/handler"
@@ -59,6 +60,9 @@ func main() {
 	scheduleRepository := postgres.NewScheduleRepository(db)
 	scheduleService := schedule.NewService(scheduleRepository)
 	schedulesHandler := httphandler.NewSchedulesHandler(scheduleService)
+	slotRepository := postgres.NewSlotRepository(db)
+	slotService := slot.NewService(slotRepository)
+	slotsHandler := httphandler.NewSlotsHandler(slotService)
 
 	r := chi.NewRouter()
 	r.Use(httpmiddleware.Recoverer)
@@ -76,6 +80,7 @@ func main() {
 	r.Group(func(protected chi.Router) {
 		protected.Use(httpmiddleware.AuthRequired(tokenManager))
 		protected.Get("/rooms/list", roomsHandler.List)
+		protected.Get("/rooms/{roomId}/slots/list", slotsHandler.List)
 		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/create", roomsHandler.Create)
 		protected.With(httpmiddleware.RequireRole(auth.AdminRole)).Post("/rooms/{roomId}/schedule/create", schedulesHandler.Create)
 	})

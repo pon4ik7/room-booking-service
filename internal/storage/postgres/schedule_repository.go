@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -44,10 +45,11 @@ func (r *ScheduleRepository) Create(ctx context.Context, input schedule.CreateIn
 		StartTime:  input.StartTime,
 		EndTime:    input.EndTime,
 	}
+	daysArray := toPGSmallIntArray(created.DaysOfWeek)
 
 	const query = `
 INSERT INTO schedules (id, room_id, days_of_week, start_time, end_time)
-VALUES ($1, $2, $3, $4, $5)
+VALUES ($1, $2, $3::smallint[], $4, $5)
 RETURNING created_at;
 `
 	if err := r.db.QueryRowContext(
@@ -55,7 +57,7 @@ RETURNING created_at;
 		query,
 		created.ID,
 		created.RoomID,
-		created.DaysOfWeek,
+		daysArray,
 		created.StartTime,
 		created.EndTime,
 	).Scan(&created.CreatedAt); err != nil {
@@ -106,4 +108,17 @@ func isUniqueViolation(err error) bool {
 
 func isForeignKeyViolation(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "violates foreign key constraint")
+}
+
+func toPGSmallIntArray(days []int) string {
+	if len(days) == 0 {
+		return "{}"
+	}
+
+	parts := make([]string, 0, len(days))
+	for _, day := range days {
+		parts = append(parts, strconv.Itoa(day))
+	}
+
+	return "{" + strings.Join(parts, ",") + "}"
 }
