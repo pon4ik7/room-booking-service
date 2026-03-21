@@ -10,8 +10,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 
+	"test-backend-1-pon4ik7/internal/transport/http/apierror"
 	httphandler "test-backend-1-pon4ik7/internal/transport/http/handler"
 	httpmiddleware "test-backend-1-pon4ik7/internal/transport/http/middleware"
+	"test-backend-1-pon4ik7/internal/transport/http/respond"
 )
 
 const defaultHTTPPort = "8080"
@@ -22,9 +24,15 @@ func main() {
 	}))
 
 	r := chi.NewRouter()
-	r.Use(chimiddleware.Recoverer)
+	r.Use(httpmiddleware.Recoverer)
 	r.Use(chimiddleware.RequestID)
 	r.Use(httpmiddleware.RequestLogger(logger))
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		respond.Error(w, apierror.NotFound("resource not found"))
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+		respond.Error(w, apierror.InvalidRequest("method not allowed"))
+	})
 
 	r.Get("/_info", httphandler.Info)
 
