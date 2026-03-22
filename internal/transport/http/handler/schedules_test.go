@@ -40,7 +40,7 @@ func TestSchedulesHandlerCreateSuccess(t *testing.T) {
 	r := chi.NewRouter()
 	r.Post("/rooms/{roomId}/schedule/create", h.Create)
 
-	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"daysOfWeek":[1,2],"startTime":"09:00","endTime":"11:00"}`))
+	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"roomId":"11111111-1111-1111-1111-111111111111","daysOfWeek":[1,2],"startTime":"09:00","endTime":"11:00"}`))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 	r.ServeHTTP(rr, req)
@@ -76,6 +76,26 @@ func TestSchedulesHandlerCreateInvalidRoomID(t *testing.T) {
 	}
 }
 
+func TestSchedulesHandlerCreateMissingRoomIDInBody(t *testing.T) {
+	repo := &schedulesRepoStub{createFn: func(ctx context.Context, input schedule.CreateInput) (schedule.Schedule, error) {
+		t.Fatalf("repo.Create must not be called when roomId is missing in body")
+		return schedule.Schedule{}, nil
+	}}
+	h := NewSchedulesHandler(schedule.NewService(repo))
+
+	r := chi.NewRouter()
+	r.Post("/rooms/{roomId}/schedule/create", h.Create)
+
+	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"daysOfWeek":[1],"startTime":"09:00","endTime":"10:00"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+}
+
 func TestSchedulesHandlerCreateRoomNotFound(t *testing.T) {
 	repo := &schedulesRepoStub{createFn: func(ctx context.Context, input schedule.CreateInput) (schedule.Schedule, error) {
 		return schedule.Schedule{}, schedule.ErrRoomNotFound
@@ -85,7 +105,7 @@ func TestSchedulesHandlerCreateRoomNotFound(t *testing.T) {
 	r := chi.NewRouter()
 	r.Post("/rooms/{roomId}/schedule/create", h.Create)
 
-	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"daysOfWeek":[1],"startTime":"09:00","endTime":"10:00"}`))
+	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"roomId":"11111111-1111-1111-1111-111111111111","daysOfWeek":[1],"startTime":"09:00","endTime":"10:00"}`))
 	rr := httptest.NewRecorder()
 	r.ServeHTTP(rr, req)
 
@@ -103,7 +123,7 @@ func TestSchedulesHandlerCreateConflict(t *testing.T) {
 	r := chi.NewRouter()
 	r.Post("/rooms/{roomId}/schedule/create", h.Create)
 
-	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"daysOfWeek":[1],"startTime":"09:00","endTime":"10:00"}`))
+	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"roomId":"11111111-1111-1111-1111-111111111111","daysOfWeek":[1],"startTime":"09:00","endTime":"10:00"}`))
 	rr := httptest.NewRecorder()
 	r.ServeHTTP(rr, req)
 
@@ -121,7 +141,7 @@ func TestSchedulesHandlerCreateInternalError(t *testing.T) {
 	r := chi.NewRouter()
 	r.Post("/rooms/{roomId}/schedule/create", h.Create)
 
-	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"daysOfWeek":[1],"startTime":"09:00","endTime":"10:00"}`))
+	req := httptest.NewRequest(http.MethodPost, "/rooms/11111111-1111-1111-1111-111111111111/schedule/create", strings.NewReader(`{"roomId":"11111111-1111-1111-1111-111111111111","daysOfWeek":[1],"startTime":"09:00","endTime":"10:00"}`))
 	rr := httptest.NewRecorder()
 	r.ServeHTTP(rr, req)
 

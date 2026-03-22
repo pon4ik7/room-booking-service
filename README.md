@@ -122,6 +122,11 @@ docker-compose.yaml                   # app + postgres + healthcheck
 - `POST /register` — регистрация пользователя в БД (email/password/role)
 - `POST /login` — авторизация по email/паролю с выдачей JWT
 
+## Уточнения по контракту `api.yaml`
+
+- `POST /login`: дополнительно возвращается `400 INVALID_REQUEST` для невалидного тела запроса (битый JSON, невалидный email, пустой пароль). Это расширение валидации входных данных, совместимое с общей моделью ошибок API.
+- `POST /bookings/{bookingId}/cancel`: дополнительно возвращается `400 INVALID_REQUEST`, если `bookingId` в path не является корректным UUID.
+
 ## Стратегия генерации слотов
 
 Принята стратегия ленивой генерации при чтении:

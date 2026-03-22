@@ -51,7 +51,11 @@ func (h *SchedulesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.RoomID != "" && req.RoomID != roomID {
+	if req.RoomID == "" {
+		respond.Error(w, apierror.InvalidRequest("roomId is required in request body"))
+		return
+	}
+	if req.RoomID != roomID {
 		respond.Error(w, apierror.InvalidRequest("roomId in body must match path roomId"))
 		return
 	}
