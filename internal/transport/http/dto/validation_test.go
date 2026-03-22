@@ -14,6 +14,30 @@ func TestValidateRole(t *testing.T) {
 	}
 }
 
+func TestValidateEmail(t *testing.T) {
+	if err := ValidateEmail("user@example.com"); err != nil {
+		t.Fatalf("expected valid email: %v", err)
+	}
+	if err := ValidateEmail(" user@example.com "); err != nil {
+		t.Fatalf("expected valid email with spaces: %v", err)
+	}
+	if err := ValidateEmail(""); err == nil {
+		t.Fatal("expected error for empty email")
+	}
+	if err := ValidateEmail("invalid-email"); err == nil {
+		t.Fatal("expected error for invalid email")
+	}
+}
+
+func TestValidatePassword(t *testing.T) {
+	if err := ValidatePassword("password"); err != nil {
+		t.Fatalf("expected valid password: %v", err)
+	}
+	if err := ValidatePassword("   "); err == nil {
+		t.Fatal("expected error for empty password")
+	}
+}
+
 func TestValidateDaysOfWeek(t *testing.T) {
 	if err := ValidateDaysOfWeek([]int{1, 3, 7}); err != nil {
 		t.Fatalf("expected valid days: %v", err)

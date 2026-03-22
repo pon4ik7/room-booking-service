@@ -7,6 +7,9 @@ API реализовано по спецификации [api.yaml](./api.yaml) 
 - CRUD-сценарии по переговоркам, расписанию, слотам и бронированиям
 - `/_info` для healthcheck
 
+Дополнительно реализован бонусный endpoint:
+- `POST /register` — регистрация пользователя с сохранением в БД и хешированием пароля
+
 ## Стек
 
 - Go 1.24
@@ -21,6 +24,7 @@ API реализовано по спецификации [api.yaml](./api.yaml) 
 
 ```bash
 make up
+make seed
 make smoke
 ```
 
@@ -66,6 +70,7 @@ make down      # остановка и удаление томов
 make logs      # логи docker compose
 make ps        # статус контейнеров
 make smoke     # GET /_info -> 200
+make seed      # заполнить БД тестовыми данными
 make test      # go test ./...
 make testInfo  # go test ./... -v
 make cover     # coverage summary
@@ -91,12 +96,14 @@ internal/transport/http/dto           # HTTP DTO + валидации
 internal/transport/http/apierror      # единый формат API ошибок
 migrations/001_init.sql               # схема БД и индексы
 docker/app.Dockerfile                 # контейнер приложения
+docker/seed.sql                       # SQL-набор тестовых данных для make seed
 docker-compose.yaml                   # app + postgres + healthcheck
 ```
 
 ## Реализованные endpoint’ы (обязательная часть)
 
 - `GET /_info` — health endpoint, всегда `200`
+- `POST /register` — регистрация пользователя (бонус)
 - `POST /dummyLogin` — выдача JWT по роли `admin|user`
 - `GET /rooms/list` — список переговорок (`admin`,`user`)
 - `POST /rooms/create` — создание переговорки (`admin`)

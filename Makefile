@@ -12,7 +12,7 @@ help:
 	@echo "  make fmt      - format Go code"
 	@echo "  make tidy     - tidy Go modules"
 	@echo "  make lint     - run basic go vet"
-	@echo "  make seed     - seed DB (placeholder)"
+	@echo "  make seed     - seed DB with demo data"
 	@echo "  make smoke    - quick HTTP smoke check for /_info"
 
 up:
@@ -49,7 +49,10 @@ lint:
 	go vet ./...
 
 seed:
-	@echo "Seed is not implemented yet (will be added when seed сценарий for DB is ready)."
+	@echo "Seeding PostgreSQL with demo data..."
+	@docker compose up -d postgres
+	@cat docker/seed.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U $${DB_USER:-room_booking} -d $${DB_NAME:-room_booking}
+	@echo "Seed completed."
 
 smoke:
 	curl -fsS "http://localhost:$${APP_PORT:-8080}/_info" >/dev/null

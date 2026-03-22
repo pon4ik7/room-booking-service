@@ -22,6 +22,7 @@ import (
 	httphandler "test-backend-1-pon4ik7/internal/transport/http/handler"
 	httpmiddleware "test-backend-1-pon4ik7/internal/transport/http/middleware"
 	"test-backend-1-pon4ik7/internal/transport/http/respond"
+	"test-backend-1-pon4ik7/internal/user"
 )
 
 const defaultJWTLifetime = 24 * time.Hour
@@ -54,7 +55,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	authHandler := httphandler.NewAuthHandler(tokenManager)
+	userRepository := postgres.NewUserRepository(db)
+	userService := user.NewService(userRepository)
+	authHandler := httphandler.NewAuthHandler(tokenManager, userService)
 	roomRepository := postgres.NewRoomRepository(db)
 	roomService := room.NewService(roomRepository)
 	roomsHandler := httphandler.NewRoomsHandler(roomService)
@@ -80,6 +83,7 @@ func main() {
 	})
 
 	r.Get("/_info", httphandler.Info)
+	r.Post("/register", authHandler.Register)
 	r.Post("/dummyLogin", authHandler.DummyLogin)
 	r.Group(func(protected chi.Router) {
 		protected.Use(httpmiddleware.AuthRequired(tokenManager))

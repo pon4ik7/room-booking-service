@@ -2,8 +2,10 @@ package dto
 
 import (
 	"fmt"
+	"net/mail"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"test-backend-1-pon4ik7/internal/transport/http/apierror"
@@ -20,6 +22,28 @@ var timePattern = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):[0-5][0-9]$`)
 func ValidateRole(role string) error {
 	if role != "admin" && role != "user" {
 		return apierror.InvalidRequest("role must be one of: admin, user")
+	}
+
+	return nil
+}
+
+func ValidateEmail(email string) error {
+	normalized := strings.TrimSpace(email)
+	if normalized == "" {
+		return apierror.InvalidRequest("email is required")
+	}
+
+	addr, err := mail.ParseAddress(normalized)
+	if err != nil || addr.Address != normalized {
+		return apierror.InvalidRequest("email must be valid")
+	}
+
+	return nil
+}
+
+func ValidatePassword(password string) error {
+	if strings.TrimSpace(password) == "" {
+		return apierror.InvalidRequest("password is required")
 	}
 
 	return nil
