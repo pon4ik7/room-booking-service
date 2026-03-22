@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -39,6 +40,25 @@ func (s *Service) Register(ctx context.Context, input RegisterInput) (User, erro
 	return created, nil
 }
 
+func (s *Service) Login(ctx context.Context, input LoginInput) (User, error) {
+	found, err := s.repo.GetByEmail(ctx, normalizeEmail(input.Email))
+	if err != nil {
+		if errors.Is(err, ErrUserNotFound) {
+			return User{}, ErrInvalidCredentials
+		}
+		return User{}, err
+	}
+
+	if found.PasswordHash == "" {
+		return User{}, ErrInvalidCredentials
+	}
+	if err := CheckPassword(found.PasswordHash, input.Password); err != nil {
+		return User{}, ErrInvalidCredentials
+	}
+
+	return found, nil
+}
+
 func HashPassword(password string) (string, error) {
 	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -46,6 +66,13 @@ func HashPassword(password string) (string, error) {
 	}
 
 	return string(hashed), nil
+}
+
+func CheckPassword(hash, password string) error {
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
+		return fmt.Errorf("check password: %w", err)
+	}
+	return nil
 }
 
 func normalizeEmail(email string) string {

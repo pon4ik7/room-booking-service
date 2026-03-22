@@ -7,6 +7,8 @@ import (
 )
 
 var ErrEmailAlreadyUsed = errors.New("email already used")
+var ErrUserNotFound = errors.New("user not found")
+var ErrInvalidCredentials = errors.New("invalid credentials")
 
 type User struct {
 	ID           string
@@ -28,6 +30,12 @@ type RegisterInput struct {
 	Role     string
 }
 
+type LoginInput struct {
+	Email    string
+	Password string
+}
+
 type Repository interface {
 	Create(ctx context.Context, input CreateInput) (User, error)
+	GetByEmail(ctx context.Context, email string) (User, error)
 }

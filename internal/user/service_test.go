@@ -7,11 +7,16 @@ import (
 )
 
 type repoStub struct {
-	createFn func(ctx context.Context, input CreateInput) (User, error)
+	createFn     func(ctx context.Context, input CreateInput) (User, error)
+	getByEmailFn func(ctx context.Context, email string) (User, error)
 }
 
 func (r *repoStub) Create(ctx context.Context, input CreateInput) (User, error) {
 	return r.createFn(ctx, input)
+}
+
+func (r *repoStub) GetByEmail(ctx context.Context, email string) (User, error) {
+	return r.getByEmailFn(ctx, email)
 }
 
 func TestServiceRegisterSuccess(t *testing.T) {
@@ -37,6 +42,9 @@ func TestServiceRegisterSuccess(t *testing.T) {
 				PasswordHash: input.PasswordHash,
 			}, nil
 		},
+		getByEmailFn: func(_ context.Context, _ string) (User, error) {
+			return User{}, errors.New("unused in this test")
+		},
 	}
 
 	service := NewService(repo)
@@ -59,6 +67,9 @@ func TestServiceRegisterRepositoryError(t *testing.T) {
 		createFn: func(_ context.Context, _ CreateInput) (User, error) {
 			return User{}, expectedErr
 		},
+		getByEmailFn: func(_ context.Context, _ string) (User, error) {
+			return User{}, errors.New("unused in this test")
+		},
 	}
 
 	service := NewService(repo)
@@ -69,5 +80,91 @@ func TestServiceRegisterRepositoryError(t *testing.T) {
 	})
 	if !errors.Is(err, expectedErr) {
 		t.Fatalf("expected repository error, got: %v", err)
+	}
+}
+
+func TestServiceLoginSuccess(t *testing.T) {
+	hash, err := HashPassword("secret")
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+
+	repo := &repoStub{
+		createFn: func(_ context.Context, _ CreateInput) (User, error) {
+			return User{}, errors.New("unused in this test")
+		},
+		getByEmailFn: func(_ context.Context, email string) (User, error) {
+			if email != "user@example.com" {
+				t.Fatalf("unexpected normalized email: %s", email)
+			}
+			return User{
+				ID:           "u-1",
+				Email:        email,
+				Role:         "user",
+				PasswordHash: hash,
+			}, nil
+		},
+	}
+
+	service := NewService(repo)
+	loggedIn, err := service.Login(context.Background(), LoginInput{
+		Email:    " User@Example.com ",
+		Password: "secret",
+	})
+	if err != nil {
+		t.Fatalf("login user: %v", err)
+	}
+	if loggedIn.Email != "user@example.com" {
+		t.Fatalf("unexpected email: %s", loggedIn.Email)
+	}
+}
+
+func TestServiceLoginWrongPassword(t *testing.T) {
+	hash, err := HashPassword("secret")
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+
+	repo := &repoStub{
+		createFn: func(_ context.Context, _ CreateInput) (User, error) {
+			return User{}, errors.New("unused in this test")
+		},
+		getByEmailFn: func(_ context.Context, _ string) (User, error) {
+			return User{
+				ID:           "u-1",
+				Email:        "user@example.com",
+				Role:         "user",
+				PasswordHash: hash,
+			}, nil
+		},
+	}
+
+	service := NewService(repo)
+	_, err = service.Login(context.Background(), LoginInput{
+		Email:    "user@example.com",
+		Password: "wrong",
+	})
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("expected invalid credentials, got: %v", err)
+	}
+}
+
+func TestServiceLoginUserNotFound(t *testing.T) {
+	repo := &repoStub{
+		createFn: func(_ context.Context, _ CreateInput) (User, error) {
+			return User{}, errors.New("unused in this test")
+		},
+		getByEmailFn: func(_ context.Context, _ string) (User, error) {
+			return User{}, ErrUserNotFound
+		},
+	}
+
+	service := NewService(repo)
+	_, err := service.Login(context.Background(), LoginInput{
+		Email:    "missing@example.com",
+		Password: "secret",
+	})
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("expected invalid credentials, got: %v", err)
 	}
 }

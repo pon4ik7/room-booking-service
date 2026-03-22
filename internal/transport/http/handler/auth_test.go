@@ -16,11 +16,16 @@ import (
 )
 
 type userRepoTestStub struct {
-	createFn func(ctx context.Context, input user.CreateInput) (user.User, error)
+	createFn     func(ctx context.Context, input user.CreateInput) (user.User, error)
+	getByEmailFn func(ctx context.Context, email string) (user.User, error)
 }
 
 func (s *userRepoTestStub) Create(ctx context.Context, input user.CreateInput) (user.User, error) {
 	return s.createFn(ctx, input)
+}
+
+func (s *userRepoTestStub) GetByEmail(ctx context.Context, email string) (user.User, error) {
+	return s.getByEmailFn(ctx, email)
 }
 
 func TestAuthHandlerDummyLoginSuccess(t *testing.T) {
@@ -101,6 +106,9 @@ func TestAuthHandlerRegisterSuccess(t *testing.T) {
 				CreatedAt: time.Date(2026, 3, 22, 10, 0, 0, 0, time.UTC),
 			}, nil
 		},
+		getByEmailFn: func(_ context.Context, _ string) (user.User, error) {
+			return user.User{}, errors.New("unused in this test")
+		},
 	})
 	h := NewAuthHandler(manager, usersService)
 
@@ -139,6 +147,9 @@ func TestAuthHandlerRegisterDuplicateEmail(t *testing.T) {
 		createFn: func(_ context.Context, _ user.CreateInput) (user.User, error) {
 			return user.User{}, user.ErrEmailAlreadyUsed
 		},
+		getByEmailFn: func(_ context.Context, _ string) (user.User, error) {
+			return user.User{}, errors.New("unused in this test")
+		},
 	})
 	h := NewAuthHandler(manager, usersService)
 
@@ -171,6 +182,9 @@ func TestAuthHandlerRegisterValidationError(t *testing.T) {
 		createFn: func(_ context.Context, _ user.CreateInput) (user.User, error) {
 			return user.User{}, errors.New("must not be called")
 		},
+		getByEmailFn: func(_ context.Context, _ string) (user.User, error) {
+			return user.User{}, errors.New("must not be called")
+		},
 	})
 	h := NewAuthHandler(manager, usersService)
 
@@ -179,6 +193,117 @@ func TestAuthHandlerRegisterValidationError(t *testing.T) {
 	rr := httptest.NewRecorder()
 
 	h.Register(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("unexpected status: got %d, want %d", rr.Code, http.StatusBadRequest)
+	}
+}
+
+func TestAuthHandlerLoginSuccess(t *testing.T) {
+	manager, err := auth.NewTokenManager("secret", time.Hour)
+	if err != nil {
+		t.Fatalf("create token manager: %v", err)
+	}
+
+	passwordHash, err := user.HashPassword("secret")
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+
+	usersService := user.NewService(&userRepoTestStub{
+		createFn: func(_ context.Context, _ user.CreateInput) (user.User, error) {
+			return user.User{}, errors.New("unused in this test")
+		},
+		getByEmailFn: func(_ context.Context, email string) (user.User, error) {
+			return user.User{
+				ID:           "11111111-1111-1111-1111-111111111111",
+				Email:        email,
+				Role:         "user",
+				PasswordHash: passwordHash,
+				CreatedAt:    time.Date(2026, 3, 22, 10, 0, 0, 0, time.UTC),
+			}, nil
+		},
+	})
+	h := NewAuthHandler(manager, usersService)
+
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"User@Example.com","password":"secret"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+
+	h.Login(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: got %d, want %d", rr.Code, http.StatusOK)
+	}
+
+	var resp dto.Token
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode login response: %v", err)
+	}
+	if resp.Token == "" {
+		t.Fatal("expected token in response")
+	}
+
+	claims, err := manager.Parse(resp.Token)
+	if err != nil {
+		t.Fatalf("parse returned token: %v", err)
+	}
+	if claims.UserID != "11111111-1111-1111-1111-111111111111" {
+		t.Fatalf("unexpected user id: %s", claims.UserID)
+	}
+	if claims.Role != "user" {
+		t.Fatalf("unexpected role: %s", claims.Role)
+	}
+}
+
+func TestAuthHandlerLoginInvalidCredentials(t *testing.T) {
+	manager, err := auth.NewTokenManager("secret", time.Hour)
+	if err != nil {
+		t.Fatalf("create token manager: %v", err)
+	}
+
+	usersService := user.NewService(&userRepoTestStub{
+		createFn: func(_ context.Context, _ user.CreateInput) (user.User, error) {
+			return user.User{}, errors.New("unused in this test")
+		},
+		getByEmailFn: func(_ context.Context, _ string) (user.User, error) {
+			return user.User{}, user.ErrUserNotFound
+		},
+	})
+	h := NewAuthHandler(manager, usersService)
+
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"user@example.com","password":"secret"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+
+	h.Login(rr, req)
+
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("unexpected status: got %d, want %d", rr.Code, http.StatusUnauthorized)
+	}
+}
+
+func TestAuthHandlerLoginValidationError(t *testing.T) {
+	manager, err := auth.NewTokenManager("secret", time.Hour)
+	if err != nil {
+		t.Fatalf("create token manager: %v", err)
+	}
+
+	usersService := user.NewService(&userRepoTestStub{
+		createFn: func(_ context.Context, _ user.CreateInput) (user.User, error) {
+			return user.User{}, errors.New("must not be called")
+		},
+		getByEmailFn: func(_ context.Context, _ string) (user.User, error) {
+			return user.User{}, errors.New("must not be called")
+		},
+	})
+	h := NewAuthHandler(manager, usersService)
+
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"invalid","password":"secret"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+
+	h.Login(rr, req)
 
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("unexpected status: got %d, want %d", rr.Code, http.StatusBadRequest)

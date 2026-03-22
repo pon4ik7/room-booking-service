@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -49,4 +50,36 @@ RETURNING created_at;
 
 	created.CreatedAt = created.CreatedAt.UTC()
 	return created, nil
+}
+
+func (r *UserRepository) GetByEmail(ctx context.Context, email string) (user.User, error) {
+	const query = `
+SELECT id, email, role, password_hash, created_at
+FROM users
+WHERE email = $1;
+`
+
+	var (
+		found        user.User
+		passwordHash sql.NullString
+	)
+	err := r.db.QueryRowContext(ctx, query, email).Scan(
+		&found.ID,
+		&found.Email,
+		&found.Role,
+		&passwordHash,
+		&found.CreatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return user.User{}, user.ErrUserNotFound
+	}
+	if err != nil {
+		return user.User{}, fmt.Errorf("get user by email: %w", err)
+	}
+
+	if passwordHash.Valid {
+		found.PasswordHash = passwordHash.String
+	}
+	found.CreatedAt = found.CreatedAt.UTC()
+	return found, nil
 }

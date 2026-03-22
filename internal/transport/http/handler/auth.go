@@ -80,6 +80,50 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	if h.users == nil {
+		respond.Error(w, apierror.Internal("login service is not configured"))
+		return
+	}
+
+	var req dto.LoginRequest
+	if err := respond.DecodeJSON(r, &req); err != nil {
+		respond.Error(w, err)
+		return
+	}
+
+	if err := dto.ValidateEmail(req.Email); err != nil {
+		respond.Error(w, err)
+		return
+	}
+	if err := dto.ValidatePassword(req.Password); err != nil {
+		respond.Error(w, err)
+		return
+	}
+
+	found, err := h.users.Login(r.Context(), user.LoginInput{
+		Email:    req.Email,
+		Password: req.Password,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, user.ErrInvalidCredentials):
+			respond.Error(w, apierror.Unauthorized("invalid email or password"))
+		default:
+			respond.Error(w, apierror.Internal("failed to login user"))
+		}
+		return
+	}
+
+	token, err := h.tokens.Generate(found.ID, found.Role)
+	if err != nil {
+		respond.Error(w, apierror.Internal("failed to generate token"))
+		return
+	}
+
+	respond.JSON(w, http.StatusOK, dto.Token{Token: token})
+}
+
 func (h *AuthHandler) DummyLogin(w http.ResponseWriter, r *http.Request) {
 	var req dto.DummyLoginRequest
 	if err := respond.DecodeJSON(r, &req); err != nil {

@@ -84,6 +84,7 @@ func main() {
 
 	r.Get("/_info", httphandler.Info)
 	r.Post("/register", authHandler.Register)
+	r.Post("/login", authHandler.Login)
 	r.Post("/dummyLogin", authHandler.DummyLogin)
 	r.Group(func(protected chi.Router) {
 		protected.Use(httpmiddleware.AuthRequired(tokenManager))

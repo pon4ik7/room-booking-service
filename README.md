@@ -9,6 +9,7 @@ API реализовано по спецификации [api.yaml](./api.yaml) 
 
 Дополнительно реализован бонусный endpoint:
 - `POST /register` — регистрация пользователя с сохранением в БД и хешированием пароля
+- `POST /login` — авторизация по email/паролю с выдачей JWT
 
 ## Стек
 
@@ -103,7 +104,6 @@ docker-compose.yaml                   # app + postgres + healthcheck
 ## Реализованные endpoint’ы (обязательная часть)
 
 - `GET /_info` — health endpoint, всегда `200`
-- `POST /register` — регистрация пользователя (бонус)
 - `POST /dummyLogin` — выдача JWT по роли `admin|user`
 - `GET /rooms/list` — список переговорок (`admin`,`user`)
 - `POST /rooms/create` — создание переговорки (`admin`)
@@ -113,6 +113,11 @@ docker-compose.yaml                   # app + postgres + healthcheck
 - `GET /bookings/list?page=&pageSize=` — список всех броней (`admin`)
 - `GET /bookings/my` — будущие брони текущего пользователя (`user`)
 - `POST /bookings/{bookingId}/cancel` — отмена брони (идемпотентно, только владелец) (`user`)
+
+## Реализованные endpoint’ы (бонусная часть)
+
+- `POST /register` — регистрация пользователя в БД (email/password/role)
+- `POST /login` — авторизация по email/паролю с выдачей JWT
 
 ## Стратегия генерации слотов
 
