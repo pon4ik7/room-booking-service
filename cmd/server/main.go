@@ -1,3 +1,13 @@
+// Room Booking Service API.
+//
+// @title Room Booking Service API
+// @version 1.0
+// @description API for room booking service test assignment.
+// @BasePath /
+// @schemes http
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
 package main
 
 import (
@@ -10,7 +20,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	httpSwagger "github.com/swaggo/http-swagger"
 
+	_ "test-backend-1-pon4ik7/docs"
 	"test-backend-1-pon4ik7/internal/auth"
 	"test-backend-1-pon4ik7/internal/booking"
 	"test-backend-1-pon4ik7/internal/config"
@@ -83,6 +95,7 @@ func main() {
 	})
 
 	r.Get("/_info", httphandler.Info)
+	r.Get("/swagger/*", httpSwagger.WrapHandler)
 	r.Post("/register", authHandler.Register)
 	r.Post("/login", authHandler.Login)
 	r.Post("/dummyLogin", authHandler.DummyLogin)

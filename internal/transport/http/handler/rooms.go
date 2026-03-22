@@ -19,6 +19,20 @@ func NewRoomsHandler(service *room.Service) *RoomsHandler {
 	return &RoomsHandler{service: service}
 }
 
+// Create godoc
+// @Summary Create room
+// @Description Creates a room. Available for admin role only.
+// @Tags Rooms
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body dto.RoomsCreateRequest true "Room create payload"
+// @Success 201 {object} dto.RoomsCreateResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /rooms/create [post]
 func (h *RoomsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req dto.RoomsCreateRequest
 	if err := respond.DecodeJSON(r, &req); err != nil {
@@ -50,6 +64,16 @@ func (h *RoomsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// List godoc
+// @Summary List rooms
+// @Description Returns all rooms available in the system.
+// @Tags Rooms
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} dto.RoomsListResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /rooms/list [get]
 func (h *RoomsHandler) List(w http.ResponseWriter, r *http.Request) {
 	rooms, err := h.service.List(r.Context())
 	if err != nil {

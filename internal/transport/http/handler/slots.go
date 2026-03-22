@@ -22,6 +22,20 @@ func NewSlotsHandler(service *slot.Service) *SlotsHandler {
 	return &SlotsHandler{service: service}
 }
 
+// List godoc
+// @Summary List available slots for room and date
+// @Description Returns available slots for a room on a specified UTC date.
+// @Tags Slots
+// @Produce json
+// @Security BearerAuth
+// @Param roomId path string true "Room ID (UUID)"
+// @Param date query string true "Date in format YYYY-MM-DD"
+// @Success 200 {object} dto.SlotsListResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /rooms/{roomId}/slots/list [get]
 func (h *SlotsHandler) List(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomId")
 	if _, err := uuid.Parse(roomID); err != nil {

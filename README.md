@@ -6,6 +6,7 @@ API реализовано по спецификации [api.yaml](./api.yaml) 
 - `/dummyLogin` c JWT (`user_id`, `role`) и фиксированными UUID для `admin/user`
 - CRUD-сценарии по переговоркам, расписанию, слотам и бронированиям
 - `/_info` для healthcheck
+- `/swagger/index.html` для Swagger UI
 
 Дополнительно реализован бонусный endpoint:
 - `POST /register` — регистрация пользователя с сохранением в БД и хешированием пароля
@@ -75,6 +76,7 @@ make seed      # заполнить БД тестовыми данными
 make test      # go test ./...
 make testInfo  # go test ./... -v
 make test-integration # DB integration tests (run in Go container against postgres container)
+make swagger   # сгенерировать Swagger из аннотаций
 make cover     # coverage summary
 make lint      # go vet ./...
 make fmt       # gofmt
@@ -176,6 +178,20 @@ make cover
   - запрет бронирования слота в прошлом;
   - `/bookings/my` возвращает только будущие брони;
   - `/_info` всегда возвращает 200.
+
+## Swagger
+
+Генерация документации:
+
+```bash
+make swagger
+```
+
+После запуска сервиса Swagger UI доступен по адресу:
+
+```text
+http://localhost:8080/swagger/index.html
+```
 
 ## Пример минимального сценария через API
 

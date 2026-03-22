@@ -29,6 +29,17 @@ func NewAuthHandler(tokens *auth.TokenManager, users ...*user.Service) *AuthHand
 	}
 }
 
+// Register godoc
+// @Summary Register user
+// @Description Registers a user by email/password and role (bonus endpoint).
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body dto.RegisterRequest true "Registration payload"
+// @Success 201 {object} dto.RegisterResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /register [post]
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	if h.users == nil {
 		respond.Error(w, apierror.Internal("register service is not configured"))
@@ -80,6 +91,18 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// Login godoc
+// @Summary Login user
+// @Description Authenticates user by email/password and returns JWT (bonus endpoint).
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body dto.LoginRequest true "Login payload"
+// @Success 200 {object} dto.Token
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /login [post]
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if h.users == nil {
 		respond.Error(w, apierror.Internal("login service is not configured"))
@@ -124,6 +147,17 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, dto.Token{Token: token})
 }
 
+// DummyLogin godoc
+// @Summary Get dummy JWT by role
+// @Description Returns a test JWT for role admin or user with fixed user IDs.
+// @Tags Auth
+// @Accept json
+// @Produce json
+// @Param request body dto.DummyLoginRequest true "Role payload"
+// @Success 200 {object} dto.Token
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /dummyLogin [post]
 func (h *AuthHandler) DummyLogin(w http.ResponseWriter, r *http.Request) {
 	var req dto.DummyLoginRequest
 	if err := respond.DecodeJSON(r, &req); err != nil {

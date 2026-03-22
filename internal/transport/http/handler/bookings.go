@@ -23,6 +23,22 @@ func NewBookingsHandler(service *booking.Service) *BookingsHandler {
 	return &BookingsHandler{service: service}
 }
 
+// Create godoc
+// @Summary Create booking
+// @Description Creates booking for slot. Available for user role only; user_id is taken from JWT.
+// @Tags Bookings
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body dto.BookingsCreateRequest true "Booking create payload"
+// @Success 201 {object} dto.BookingResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /bookings/create [post]
 func (h *BookingsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.ClaimsFromContext(r.Context())
 	if !ok {
@@ -71,6 +87,20 @@ func (h *BookingsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ListAll godoc
+// @Summary List all bookings
+// @Description Returns paginated list of all bookings. Available for admin role only.
+// @Tags Bookings
+// @Produce json
+// @Security BearerAuth
+// @Param page query int false "Page number (>=1)"
+// @Param pageSize query int false "Page size (1..100)"
+// @Success 200 {object} dto.BookingsListResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /bookings/list [get]
 func (h *BookingsHandler) ListAll(w http.ResponseWriter, r *http.Request) {
 	page, pageSize, err := dto.ParseAndValidatePagination(r.URL.Query().Get("page"), r.URL.Query().Get("pageSize"))
 	if err != nil {
@@ -99,6 +129,17 @@ func (h *BookingsHandler) ListAll(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// My godoc
+// @Summary List my future bookings
+// @Description Returns only future bookings for current user from JWT.
+// @Tags Bookings
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} dto.BookingsMyResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /bookings/my [get]
 func (h *BookingsHandler) My(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.ClaimsFromContext(r.Context())
 	if !ok {
@@ -120,6 +161,20 @@ func (h *BookingsHandler) My(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, dto.BookingsMyResponse{Bookings: items})
 }
 
+// Cancel godoc
+// @Summary Cancel booking
+// @Description Cancels user's own booking. Operation is idempotent.
+// @Tags Bookings
+// @Produce json
+// @Security BearerAuth
+// @Param bookingId path string true "Booking ID (UUID)"
+// @Success 200 {object} dto.BookingResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /bookings/{bookingId}/cancel [post]
 func (h *BookingsHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 	claims, ok := middleware.ClaimsFromContext(r.Context())
 	if !ok {

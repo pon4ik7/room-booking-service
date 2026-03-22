@@ -1,4 +1,4 @@
-.PHONY: help up down restart logs ps test testInfo test-integration cover fmt tidy lint seed smoke
+.PHONY: help up down restart logs ps test testInfo test-integration cover fmt tidy lint seed smoke swagger
 
 help:
 	@echo "Available commands:"
@@ -13,6 +13,7 @@ help:
 	@echo "  make fmt      - format Go code"
 	@echo "  make tidy     - tidy Go modules"
 	@echo "  make lint     - run basic go vet"
+	@echo "  make swagger  - generate Swagger docs from code annotations"
 	@echo "  make seed     - seed DB with demo data"
 	@echo "  make smoke    - quick HTTP smoke check for /_info"
 
@@ -35,6 +36,9 @@ test:
 
 testInfo:
 	go test ./... -v
+
+swagger:
+	go run github.com/swaggo/swag/cmd/swag@v1.16.4 init -g main.go -d cmd/server,internal/transport/http/handler,internal/transport/http/dto -o docs --parseInternal
 
 test-integration:
 	@docker compose up -d postgres

@@ -21,6 +21,23 @@ func NewSchedulesHandler(service *schedule.Service) *SchedulesHandler {
 	return &SchedulesHandler{service: service}
 }
 
+// Create godoc
+// @Summary Create room schedule
+// @Description Creates room availability schedule once. Available for admin role only.
+// @Tags Schedules
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param roomId path string true "Room ID (UUID)"
+// @Param request body dto.Schedule true "Schedule payload"
+// @Success 201 {object} dto.ScheduleCreateResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 403 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 409 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Router /rooms/{roomId}/schedule/create [post]
 func (h *SchedulesHandler) Create(w http.ResponseWriter, r *http.Request) {
 	roomID := chi.URLParam(r, "roomId")
 	if _, err := uuid.Parse(roomID); err != nil {
