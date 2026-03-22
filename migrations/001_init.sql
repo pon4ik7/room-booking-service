@@ -8,6 +8,13 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Ensure fixed users for /dummyLogin always exist, even on fresh DB without make seed.
+INSERT INTO users (id, email, role, password_hash)
+VALUES
+    ('00000000-0000-0000-0000-000000000001', 'dummy-admin@example.local', 'admin', NULL),
+    ('00000000-0000-0000-0000-000000000002', 'dummy-user@example.local', 'user', NULL)
+ON CONFLICT (id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS rooms (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,

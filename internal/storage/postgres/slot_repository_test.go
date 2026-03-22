@@ -49,6 +49,34 @@ func TestSlotRepositoryGetScheduleNoRows(t *testing.T) {
 	}
 }
 
+func TestSlotRepositoryGetScheduleSuccess(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("sqlmock: %v", err)
+	}
+	defer db.Close()
+
+	repo := NewSlotRepository(db)
+	roomID := "11111111-1111-1111-1111-111111111111"
+	mock.ExpectQuery(`SELECT days_of_week::text`).
+		WithArgs(roomID).
+		WillReturnRows(sqlmock.NewRows([]string{"days_of_week", "start_time", "end_time"}).AddRow("{1,2,5}", "09:00", "18:00"))
+
+	rule, err := repo.GetSchedule(context.Background(), roomID)
+	if err != nil {
+		t.Fatalf("get schedule: %v", err)
+	}
+	if rule == nil {
+		t.Fatal("expected non-nil schedule")
+	}
+	if len(rule.DaysOfWeek) != 3 || rule.DaysOfWeek[0] != 1 || rule.DaysOfWeek[1] != 2 || rule.DaysOfWeek[2] != 5 {
+		t.Fatalf("unexpected days: %+v", rule.DaysOfWeek)
+	}
+	if rule.StartTime != "09:00" || rule.EndTime != "18:00" {
+		t.Fatalf("unexpected time range: %s-%s", rule.StartTime, rule.EndTime)
+	}
+}
+
 func TestSlotRepositoryUpsertAndList(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	if err != nil {

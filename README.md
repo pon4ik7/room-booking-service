@@ -74,6 +74,7 @@ make smoke     # GET /_info -> 200
 make seed      # заполнить БД тестовыми данными
 make test      # go test ./...
 make testInfo  # go test ./... -v
+make test-integration # DB integration tests (run in Go container against postgres container)
 make cover     # coverage summary
 make lint      # go vet ./...
 make fmt       # gofmt
@@ -153,6 +154,12 @@ docker-compose.yaml                   # app + postgres + healthcheck
 go test ./...
 ```
 
+Запуск интеграционных тестов на PostgreSQL:
+
+```bash
+make test-integration
+```
+
 Покрытие:
 
 ```bash
@@ -161,9 +168,14 @@ make cover
 
 В проекте есть:
 - unit-тесты бизнес-логики и HTTP-слоя;
-- интеграционные сценарии:
+- интеграционные сценарии на реальной PostgreSQL:
   - создание переговорки -> расписание -> получение слотов -> бронирование;
   - отмена брони и проверка идемпотентности.
+  - комната без расписания -> пустой список слотов;
+  - запрет бронирования для роли admin;
+  - запрет бронирования слота в прошлом;
+  - `/bookings/my` возвращает только будущие брони;
+  - `/_info` всегда возвращает 200.
 
 ## Пример минимального сценария через API
 

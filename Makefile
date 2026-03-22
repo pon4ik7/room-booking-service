@@ -1,4 +1,4 @@
-.PHONY: help up down restart logs ps test testInfo cover fmt tidy lint seed smoke
+.PHONY: help up down restart logs ps test testInfo test-integration cover fmt tidy lint seed smoke
 
 help:
 	@echo "Available commands:"
@@ -8,6 +8,7 @@ help:
 	@echo "  make logs     - follow docker compose logs"
 	@echo "  make ps       - show docker compose service status"
 	@echo "  make test     - run unit tests"
+	@echo "  make test-integration - run DB integration tests for HTTP flows"
 	@echo "  make cover    - run tests with coverage summary"
 	@echo "  make fmt      - format Go code"
 	@echo "  make tidy     - tidy Go modules"
@@ -34,6 +35,27 @@ test:
 
 testInfo:
 	go test ./... -v
+
+test-integration:
+	@docker compose up -d postgres
+	@POSTGRES_CONTAINER_ID=$$(docker compose ps -q postgres); \
+	if [ -z "$$POSTGRES_CONTAINER_ID" ]; then \
+		echo "postgres container is not running"; \
+		exit 1; \
+	fi; \
+	DB_NAME=$$(docker compose exec -T postgres sh -c 'printf %s "$$POSTGRES_DB"'); \
+	DB_USER=$$(docker compose exec -T postgres sh -c 'printf %s "$$POSTGRES_USER"'); \
+	DB_PASSWORD=$$(docker compose exec -T postgres sh -c 'printf %s "$$POSTGRES_PASSWORD"'); \
+	docker run --rm --network=container:$$POSTGRES_CONTAINER_ID \
+		-v "$$PWD":/src -w /src \
+		-e INTEGRATION_TEST_REQUIRED=1 \
+		-e INTEGRATION_TEST_DB_HOST=127.0.0.1 \
+		-e INTEGRATION_TEST_DB_PORT=5432 \
+		-e INTEGRATION_TEST_DB_NAME=$$DB_NAME \
+		-e INTEGRATION_TEST_DB_USER=$$DB_USER \
+		-e INTEGRATION_TEST_DB_PASSWORD=$$DB_PASSWORD \
+		-e INTEGRATION_TEST_DB_SSLMODE=$${DB_SSLMODE:-disable} \
+		golang:1.24-alpine sh -c 'go test ./internal/transport/http/handler -run Integration -v'
 
 cover:
 	go test ./... -coverprofile=cover.out

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,21 +38,21 @@ func (r *SlotRepository) RoomExists(ctx context.Context, roomID string) (bool, e
 
 func (r *SlotRepository) GetSchedule(ctx context.Context, roomID string) (*slot.ScheduleRule, error) {
 	const query = `
-SELECT days_of_week, to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI')
+SELECT days_of_week::text, to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI')
 FROM schedules
 WHERE room_id = $1;
 `
 
 	var (
-		days      []int32
+		daysRaw   string
 		startTime string
 		endTime   string
 	)
-	err := r.db.QueryRowContext(ctx, query, roomID).Scan(&days, &startTime, &endTime)
+	err := r.db.QueryRowContext(ctx, query, roomID).Scan(&daysRaw, &startTime, &endTime)
 	if err == nil {
-		resultDays := make([]int, 0, len(days))
-		for _, day := range days {
-			resultDays = append(resultDays, int(day))
+		resultDays, parseErr := parseIntArray(daysRaw)
+		if parseErr != nil {
+			return nil, fmt.Errorf("parse days_of_week: %w", parseErr)
 		}
 		return &slot.ScheduleRule{DaysOfWeek: resultDays, StartTime: startTime, EndTime: endTime}, nil
 	}
@@ -59,6 +61,34 @@ WHERE room_id = $1;
 	}
 
 	return nil, fmt.Errorf("get schedule: %w", err)
+}
+
+func parseIntArray(value string) ([]int, error) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "{}" {
+		return []int{}, nil
+	}
+	if !strings.HasPrefix(trimmed, "{") || !strings.HasSuffix(trimmed, "}") {
+		return nil, fmt.Errorf("unexpected array format: %s", value)
+	}
+
+	body := strings.TrimSuffix(strings.TrimPrefix(trimmed, "{"), "}")
+	if strings.TrimSpace(body) == "" {
+		return []int{}, nil
+	}
+
+	parts := strings.Split(body, ",")
+	result := make([]int, 0, len(parts))
+	for _, part := range parts {
+		numberRaw := strings.TrimSpace(part)
+		number, err := strconv.Atoi(numberRaw)
+		if err != nil {
+			return nil, fmt.Errorf("parse int %q: %w", numberRaw, err)
+		}
+		result = append(result, number)
+	}
+
+	return result, nil
 }
 
 func (r *SlotRepository) UpsertSlot(ctx context.Context, roomID string, startAt, endAt time.Time) (slot.Slot, error) {
